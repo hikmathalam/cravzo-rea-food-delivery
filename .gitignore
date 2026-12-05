@@ -1,0 +1,28 @@
+data/
+node_modules/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+.env*
+!/.env.example
+
+.next/
+.next-dev/
+.next-test/
+out/
+next-env.d.ts
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+supabase/.temp/
+supabase/.branches/
+
+.vercel/
+
+# Original research captures with account, cart or address information.
+/rea-study/evidence/image copy 3.png
+/rea-study/evidence/image copy 5.png
+/rea-study/evidence/image copy 6.png
+/rea-study/evidence/image copy 7.png
