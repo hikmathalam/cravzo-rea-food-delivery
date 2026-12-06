@@ -172,3 +172,69 @@ GitHub publication, hosted migration and seed, Vercel deployment, and hosted che
 Initialized the Cravzo repository on `main` and checked all 189 staged files. The credential scan found no configured secret in the staged snapshot. Git excluded the private environment file and private research captures. ESLint, strict TypeScript, 51 Vitest cases and eight Node test cases passed on this recheck.
 
 The hosted readiness check again returned exit 1. Supabase Auth responded and the catalog or pricing schema remains incomplete. The remote repository, Vercel target and authorization for hosted changes are pending.
+
+## Hosted catalog and pricing recovery — 6 December 2026
+
+The configured Supabase project accepted both project API keys. Its 12 base tables were available, but discovery and pricing column probes returned PostgreSQL error 42703. The CLI reported no recorded Cravzo migration versions. A read-only Postgres inventory matched all objects from migrations 001–003, including columns, constraints, indexes, function definitions, triggers, grants and RLS policies. The original seed had already inserted 8 restaurants, 40 menu items, 8 categories, 4 zones, 22 area mappings and one legacy pricing rule.
+
+Recorded versions 001–003 after the schema comparison. A scoped dry run previewed 004 and 005 only. Applied `20261205000400_cravzo_catalog_discovery.sql` and `20261205000500_cravzo_cart_pricing.sql`. Phase 4 supplied the discovery columns and `seed_demo_discovery(jsonb)`. Phase 5 supplied `pricing_rules.rate_basis_points`, seven active rules and their read policy. The checked-in migration SQL, application code and visual design required no changes.
+
+| Check | Result |
+| --- | --- |
+| `npm run db:seed -- --dry-run` and `npm run db:seed` | Passed. The seed populated discovery metadata on the existing demo rows. Existing row counts were preserved. |
+| `npm run check:setup` and `GET /api/health` | Exit 0 and HTTP 200 with Supabase connected. |
+| Hosted schema verification | Remote versions 001–005 are recorded. Postgres metadata matches a clean run of those files. RLS is enabled on all 12 application tables. The legacy pricing rule remains alongside the seven cart rules. |
+| Production browser and API smoke | The built homepage rendered hosted records, and restaurant and menu endpoints reported `source: "supabase"`. Menu and search returned Garden Biryani, and the cart API and UI agreed on ₹285.45. The smoke used the configured `http://localhost:3000` origin. |
+| `npm run check`, `npm test`, `npm run build` | ESLint, strict TypeScript, 51 Vitest cases, eight Node tests and the production build passed. The local PostgreSQL tests also exercised migration 006. |
+
+Hosted migration 006 is pending. It replaces generated totals in the payment and order tables and is outside this catalog and pricing repair. Hosted payment and order workflows were not exercised. The [database guide](docs/DATABASE.md) records the recovery sequence and scope.
+
+## Hosted Phase 6 completion — 6 December 2026
+
+Verified the remote PostgreSQL 17.12 schema and history before applying migration 006. It had no payment sessions, orders, order items or order events. Revised the pending file to update both stored-generated `total_paise` expressions in place and bound lock wait time to five seconds. The transaction extends the price snapshots, payment states and timeline. A legacy-data regression preserved the totals, existing column identities, a dependent index, timestamps and events. The dry run listed only 006, and the hosted history now records 001–006.
+
+The hosted production-build browser run used two synthetic Supabase Auth accounts. It verified restaurant-to-receipt checkout, save/edit/select address, card failure and retry, overlapping confirmation, successful UPI with FIRST50, cash on delivery and cancellation. It also verified replay of a cancelled payment, expiry on a newly created synthetic session, order history and reorder. The six-stage timeline persisted across refresh, restarting Next.js, and signing out and back in. Hosted counts show three synthetic receipts, five sessions, and no duplicate receipt per payment. The synthetic records remain available for verification.
+
+Security checks rejected invalid quantities, an invalid PIN, a missing address, an invalid coupon, altered review totals, anonymous access, and access by the second shopper. Direct customer updates to payment status and order totals returned insufficient privilege. RLS remains enabled on all 12 tables. The configured server key was absent from public build assets, and the seeded catalog and pricing rows matched the pre-migration snapshot exactly.
+
+| Verification | Result |
+| --- | --- |
+| `npm run db:seed` and `npm run check:setup` | Passed against the linked Supabase project. |
+| `npm run lint`, `npm run typecheck`, `npm run build` | Passed. |
+| `npm test` | 51 Vitest cases and nine Node tests passed, including the two PostgreSQL integration cases. |
+| `npm run test:e2e` | 44 passed on desktop and mobile Chromium against the local fixture. |
+| Hosted browser and API verification | Passed against real hosted Supabase using the production build on loopback. |
+
+See [database recovery details](docs/DATABASE.md#phase-6-hosted-checkout-migration) and the [hosted test evidence](docs/TEST_REPORT.md#phase-6-hosted-verification--6-december-2026). The private preflight snapshot is under the Git-ignored `data/phase6-backup/` directory. Phase 6 checkout and orders are verified against hosted Supabase. This run did not exercise email delivery or a public Next.js deployment.
+
+## Phase 7 final audit — 6 December 2026
+
+Completed the final quality audit and local release preparation. At 1920 px the hero headline stays on its intended two lines, and the narrow checkout edit action retains an address-specific accessible name. The search form now waits for hydration. Tracking resumes after a transient failure and offers an immediate retry. Duplicate signup provides the confirmation or sign-in guidance. Browser response headers restrict framing, MIME sniffing and referrers from Auth confirmation. Kept checkout and cart validation on fresh catalog data while adding a 30-second revalidated public browse cache.
+
+- Lint, TypeScript, production build and `npm test` passed. All 60 unit and integration tests remain. The final fixture run passed 54 Chromium cases, including the 44 prior cases and 10 new browser executions.
+- Measured 105 visits per run across seven widths from 320 to 1920 px. Observed no document overflow. Axe reported zero violations across the 15 sampled mobile-width states. Three sequential listing requests used five upstream catalog reads after the change, down from 15.
+- The hosted project retains migrations 001–006, 12 RLS-enabled tables, 18 foreign keys, 36 valid indexes, seven active cart rules and consistent receipts. Seed and setup checks passed. Catalog rows and historical records were identical before and after seed. The two synthetic accounts and three receipts remain.
+- The final production build passed hosted catalog, fresh quote, anonymous rejection, confirmation-token callback and owner-isolation smoke checks. No configured secret was found in public build assets or the Git checks. The npm registry reported zero advisories.
+- The Tezly reference and Cravzo findings, decisions, evidence and traceability were rechecked. An official assessment rubric was unavailable.
+
+The [audit report](docs/TEST_REPORT.md#phase-7-final-audit--6-december-2026) records fixture and hosted results separately. The [deployment readiness guide](docs/DEPLOYMENT_READINESS.md) records the remaining release steps. Hosted confirmation is enabled. The provider-generated link dropped the requested localhost callback, so configure and verify the canonical callback and actual inbox delivery on the release origin. Public deployment remains pending.
+
+## Phase 8 release preparation — 6 December 2026
+
+Prepared the existing Cravzo repository for academic submission, the GitHub release and a Vercel deployment. Updated the README architecture and database overview, deployment and Auth instructions, demo guide and submission checklist. Added the [project summary](docs/PROJECT_SUMMARY.md).
+
+Added `coverage/` to `.gitignore`. Scanned 195 release candidate files and 189 Git history blobs for configured secrets, credential patterns and sensitive paths. The index had no staged files. Scanned 54 public build assets for configured secrets. No findings were reported. The repository is on `main` with an existing GitHub `origin`. The working changes remain local.
+
+| Command or check | Actual result |
+| --- | --- |
+| `npm run check:setup` | Exit 0. Hosted Supabase Auth, catalog and pricing checks reported connected. |
+| `npm run lint` and `npm run typecheck` | Exit 0 for both. |
+| `npm test` | 60 passed. 51 Vitest and nine Node tests, including PostgreSQL integration and the retained SQLite prototype. |
+| `npm run build` | Exit 0. Next.js 15.5.29 production build on Node.js 26.13.1 and npm 11.20.0. |
+| `npm run test:e2e` | 54 passed in 1.7 minutes across desktop and mobile Chromium. The loopback fixture used disposable PostgreSQL. |
+| `npm audit` | Zero reported advisories. |
+| Production smoke on loopback | The 375 px homepage displayed hosted catalog data without document overflow. Hosted menu and search returned Garden Biryani. The cart API quoted ₹285.45 and rejected an unconfigured origin with 403. The orders API rejected an anonymous request with 401. |
+
+The hosted migration history and data matched Phase 7. Verified all six migrations, 12 RLS-enabled tables, 16 policies, 18 foreign keys and 36 valid indexes. The catalog has eight restaurants, 40 dishes, eight categories, four zones and seven active cart pricing rules. The two synthetic QA accounts, five payment sessions and three receipts remain. The read-only check found zero duplicate orders or total mismatches. No hosted migrations, seed writes or data cleanup ran during Phase 8.
+
+Hosted Auth reports that signup, the email provider and email confirmation are enabled. The dashboard's current Site URL, redirect allowlist and SMTP settings require review at release. The production origin is still pending. After publication is authorized, assign the canonical HTTPS origin, add its `/auth/confirm` redirect in Supabase, verify real email delivery with an authorized inbox and run the live smoke checks. The official assessment rubric was unavailable. [Deployment guide](docs/DEPLOYMENT.md), [submission checklist](docs/SUBMISSION_CHECKLIST.md)

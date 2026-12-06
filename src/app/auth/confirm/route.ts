@@ -4,6 +4,8 @@ import { readAppOrigin } from "@/lib/auth-origin";
 import { getPublicSupabaseConfig } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+const headers = { "Cache-Control": "no-store" };
+
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const next = authReturnPath(params.get("next"));
@@ -15,18 +17,18 @@ export async function GET(request: NextRequest) {
   });
 
   const origin = readAppOrigin(process.env.NEXT_PUBLIC_APP_URL);
-  if (!origin) return NextResponse.redirect(new URL("/login?error=confirmation", request.url));
+  if (!origin) return NextResponse.redirect(new URL("/login?error=confirmation", request.url), { headers });
   if (input.success && getPublicSupabaseConfig().status === "configured") {
     const supabase = await createSupabaseServerClient({ writeCookies: true });
     const token = input.data;
     const { error } = "code" in token
       ? await supabase.auth.exchangeCodeForSession(token.code)
       : await supabase.auth.verifyOtp({ token_hash: token.token_hash, type: token.type });
-    if (!error) return NextResponse.redirect(new URL(next, origin), { headers: { "Cache-Control": "no-store" } });
+    if (!error) return NextResponse.redirect(new URL(next, origin), { headers });
   }
 
   const retry = new URL("/login", origin);
   retry.searchParams.set("error", "confirmation");
   retry.searchParams.set("next", next);
-  return NextResponse.redirect(retry, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.redirect(retry, { headers });
 }

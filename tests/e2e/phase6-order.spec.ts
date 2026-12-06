@@ -171,3 +171,28 @@ test("exposes public discovery and requires login for private APIs", async ({ re
   expect((await request.post("/api/checkout/session", { data: {} })).status()).toBe(401);
   expect((await request.post("/api/payment/confirm", { data: { paymentId: id, action: "approve" } })).status()).toBe(401);
 });
+
+test("resumes tracking automatically after a transient network failure", async ({ page }) => {
+  test.setTimeout(55_000);
+  await page.goto("/login?next=%2Fcheckout");
+  await login(page);
+  await expect(page).toHaveURL("/checkout");
+  await page.goto("/restaurants/spice-junction");
+  await page.getByRole("button", { name: "Add Garden Biryani to cart" }).click();
+  await page.goto("/checkout");
+  await address(page);
+  await page.getByRole("radio", { name: "Demo cash on delivery" }).check();
+  await submitReview(page);
+
+  let orderReads = 0;
+  await page.route(/\/api\/orders\/[0-9a-f-]{36}$/, async (route) => {
+    if (++orderReads === 1) await route.abort("connectionreset");
+    else await route.continue();
+  });
+  await page.getByRole("button", { name: "Confirm cash on delivery" }).click();
+  const trackingError = page.getByRole("main").getByRole("alert").filter({ hasText: "Tracking is temporarily unavailable" });
+  await expect(trackingError).toBeVisible({ timeout: 10000 });
+  await expect.poll(() => orderReads, { timeout: 12000 }).toBeGreaterThan(1);
+  await expect(page.getByRole("status").filter({ hasText: "Delivered" })).toBeVisible({ timeout: 22000 });
+  await expect(trackingError).toHaveCount(0);
+});

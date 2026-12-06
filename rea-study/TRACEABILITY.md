@@ -63,6 +63,23 @@ Phase 4 deferred quantity editing, server-side cart pricing and checkout.
 | O-S5, O-T3 and BR-06 | Six-stage tracking, order history and early cancellation | `src/features/orders/tracking.ts`, `src/features/orders/order-detail.tsx`, `src/app/orders/`, `src/app/api/orders/` | PostgreSQL and browser checkout tests |
 | O-S1, O-S2, O-S3 and BR-07 | Zone-scoped discovery, private ownership and verified reorder | `src/app/api/restaurants/`, `src/app/api/search/`, `src/features/orders/server.ts` | `tests/integration/phase6-db.test.mjs`, `tests/e2e/phase6-order.spec.ts` |
 
+## Hosted Phase 6 validation
+
+| Finding or rule | Hosted behavior | Verification |
+| --- | --- | --- |
+| O-S4, BR-03, BR-04 and BR-05 | Saved-address checkout, authoritative totals, mock UPI and card, cash on delivery, retry, session expiry and one-order confirmation | `src/features/orders/`, `src/app/api/checkout/session/`, `src/app/api/payment/confirm/`, and the [hosted verification report](../docs/TEST_REPORT.md#phase-6-hosted-verification--6-december-2026) |
+| O-S5, BR-06 and BR-07 | Receipt, persistent six-stage tracking, early cancellation, history, repriced reorder and account isolation | `src/app/orders/`, `src/app/api/orders/`, `tests/e2e/phase6-order.spec.ts`, and hosted browser/API checks |
+| BR-03, BR-05 and BR-07 | Upgrade preserves legacy totals, order snapshots and RLS | `supabase/migrations/20261205000600_cravzo_checkout_orders.sql`, the legacy upgrade regression in `tests/integration/phase6-db.test.mjs`, and before/after hosted schema and catalog comparison |
+
+## Phase 7 quality audit
+
+| Requirement or rule | Updated implementation | Verification |
+| --- | --- | --- |
+| R-01, R-02, R-03 and BR-03 | `src/features/discovery/data.ts`, fresh write and price routes, and hydrated search controls | `tests/e2e/audit.spec.ts`, `tests/e2e/phase4-discovery.spec.ts`, [network and viewport measurements](../docs/PERFORMANCE_REPORT.md) |
+| O-S5, BR-06 | `src/features/orders/order-detail.tsx` retries transient tracking failures | `tests/e2e/phase6-order.spec.ts` browser recovery and [hosted test evidence](../docs/TEST_REPORT.md) |
+| R-08 and BR-07 | `src/features/auth/actions.ts`, Auth callback and Next.js response headers | `tests/e2e/phase3-auth.spec.ts`, `tests/e2e/audit.spec.ts`, and [hosted token and ownership checks](../docs/SECURITY_AUDIT.md) |
+| R-07 and BR-05 | Hosted SQL history, catalog preservation, setup, and evidence review | [database verification](../docs/DATABASE.md#phase-7-hosted-database-verification), [release requirements](../docs/DEPLOYMENT_READINESS.md) and [REA compliance](../docs/REA_COMPLIANCE.md) |
+
 ## Smart Food Finder
 
 | Research finding or design input | Requirement | Implementation | Verification |

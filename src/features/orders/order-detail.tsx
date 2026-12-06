@@ -20,17 +20,21 @@ export function OrderDetail({ initial }: { initial: OrderView }) {
   useEffect(() => {
     if (order.refreshAfterMs === null) return;
     const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
+    let timer: number;
+    async function poll() {
       try {
         const result = await requestOrder<{ order: OrderView }>(path, { signal: controller.signal });
-        if (!controller.signal.aborted) {
-          setOrder((current) => current.status === "cancelled" ? current : result.order);
-          setError("");
-        }
+        if (controller.signal.aborted) return;
+        setOrder((current) => current.status === "cancelled" ? current : result.order);
+        setError("");
+        setRefresh(0);
       } catch {
-        if (!controller.signal.aborted) setError("Tracking is temporarily unavailable. Refresh to check the latest status.");
+        if (controller.signal.aborted) return;
+        setError("Tracking is temporarily unavailable. We’ll check again shortly.");
+        timer = window.setTimeout(poll, 5000);
       }
-    }, order.refreshAfterMs);
+    }
+    timer = window.setTimeout(poll, refresh ? 0 : order.refreshAfterMs);
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [order, path, refresh]);
 
@@ -82,7 +86,7 @@ export function OrderDetail({ initial }: { initial: OrderView }) {
             </li>}
           </ol>
           {error && <div><p className="cart-conflict" role="alert">{error}</p>
-            {order.refreshAfterMs !== null && <button className="text-link" type="button" onClick={() => setRefresh(Date.now())}>Refresh tracking</button>}</div>}
+            {order.refreshAfterMs !== null && <button className="text-link" type="button" onClick={() => setRefresh((value) => value + 1)}>Refresh tracking</button>}</div>}
           {order.cancelAllowed && <button className="secondary-action purchase-add" type="button" onClick={cancel} disabled={cancelling}>
             {cancelling ? "Cancelling…" : "Cancel order"}
           </button>}

@@ -100,3 +100,49 @@ test("checkout transactions, ownership, retries, expiry and six-stage records", 
   await db.query("update public.menu_items set name = 'Changed demo name',price_paise = 999 where id = $1", [dish.id]);
   assert.deepEqual((await read(owner, approved.orderId))[0], original);
 });
+
+test("upgrades legacy receipts without replacing total columns or changing snapshots", async (t) => {
+  const db = await createCheckoutDatabase({ through: 20261205000500 });
+  t.after(() => db.close());
+
+  const catalog = buildDemoCatalog();
+  const zone = catalog.zones.find(({ slug }) => slug === "mangaluru-central");
+  const dish = catalog.menu_items.find(({ slug }) => slug === "garden-biryani");
+  const owner = randomUUID(), payment = randomUUID(), order = randomUUID();
+  await db.query("insert into auth.users (id,email) values ($1,'legacy@example.com')", [owner]);
+  await db.query(
+    "insert into public.payment_sessions (id,user_id,restaurant_id,zone_id,idempotency_key,payment_status,address_snapshot,items_snapshot,subtotal_paise,delivery_fee_paise) values ($1,$2,$3,$4,'legacy-order-001','approved','{}','[{}]',22900,3500)",
+    [payment, owner, dish.restaurant_id, zone.id],
+  );
+  await db.query(
+    "insert into public.orders (id,user_id,restaurant_id,zone_id,payment_session_id,restaurant_name,zone_name,address_snapshot,subtotal_paise,delivery_fee_paise) values ($1,$2,$3,$4,$5,'Spice Junction',$6,'{}',22900,3500)",
+    [order, owner, dish.restaurant_id, zone.id, payment, zone.name],
+  );
+  await db.query(
+    "insert into public.order_items (order_id,restaurant_id,menu_item_id,item_name,quantity,unit_price_paise) values ($1,$2,$3,$4,1,22900)",
+    [order, dish.restaurant_id, dish.id, dish.name],
+  );
+  await db.query("insert into public.order_events (order_id,stage,status) values ($1,1,'placed'), ($1,2,'preparing')", [order]);
+  await db.exec("create index legacy_payment_total_idx on public.payment_sessions (total_paise)");
+
+  const columns = "select attrelid::regclass::text as name, attnum from pg_attribute where attrelid in ('public.payment_sessions'::regclass,'public.orders'::regclass) and attname='total_paise' order by name";
+  const beforeColumns = (await db.query(columns)).rows;
+  const snapshots = async () => (await db.query(
+    "select p.total_paise as payment_total, o.total_paise as order_total, o.address_snapshot, p.items_snapshot, o.placed_at, p.updated_at, (select array_agg(status order by stage) from public.order_events where order_id=o.id) as stages from public.orders o join public.payment_sessions p on p.id=o.payment_session_id where o.id=$1",
+    [order],
+  )).rows[0];
+  const before = await snapshots();
+  assert.equal(before.payment_total, 26400);
+  assert.equal(before.order_total, 26400);
+
+  await db.exec(await readFile(new URL("../../supabase/migrations/20261205000600_cravzo_checkout_orders.sql", import.meta.url), "utf8"));
+
+  assert.deepEqual((await db.query(columns)).rows, beforeColumns);
+  assert.deepEqual(await snapshots(), before);
+  assert.equal((await db.query("select to_regclass('public.legacy_payment_total_idx')::text as name")).rows[0].name, "legacy_payment_total_idx");
+  const { rows } = await asCustomer(db, owner, (tx) => tx.query("select public.cravzo_order_views($1) as receipt", [order]));
+  const [receipt] = rows[0].receipt;
+  assert.equal(receipt.stage_seconds, null);
+  assert.equal(receipt.total_paise, 26400);
+  assert.deepEqual(receipt.events.map(({ status }) => status), ["placed", "preparing"]);
+});

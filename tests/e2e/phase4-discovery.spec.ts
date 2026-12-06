@@ -96,12 +96,16 @@ test("debounces search and handles suggestions, categories, empty results and AP
 
 test("keeps primary pages within the requested viewport widths", async ({ page }) => {
   test.setTimeout(90000);
-  for (const width of [375, 768, 1024, 1440]) {
+  for (const width of [320, 375, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     for (const route of ["/", "/restaurants", "/restaurants/spice-junction", "/search"]) {
       await page.goto(route);
       const metrics = await page.evaluate(() => ({ content: document.documentElement.scrollWidth, viewport: innerWidth }));
       expect(metrics.content, `${route} at ${width}px`).toBeLessThanOrEqual(metrics.viewport);
+      if (route === "/" && width === 1920) {
+        const phrase = page.locator(".hero h1 span");
+        await expect.poll(() => phrase.evaluate((element) => element.getClientRects().length)).toBe(1);
+      }
     }
   }
 });

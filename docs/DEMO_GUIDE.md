@@ -1,11 +1,11 @@
 # Cravzo demo guide
 
-Allow 3–5 minutes for the walkthrough. Prepare the data service and open the application before presenting. Use the [loopback fixture](SETUP.md#full-loopback-demo-with-disposable-data) for a reproducible session, or use a [migrated and seeded Supabase project](DATABASE.md). The fixture advances every three seconds. For a configured project, set `ORDER_SIM_SECONDS=3` before starting the app if the full timeline needs to fit the presentation. This setting affects new orders.
+Allow 3–5 minutes for the walkthrough. Start the application and prepare a demo session before presenting. The disposable fixture advances every three seconds. With the existing hosted database, use `ORDER_SIM_SECONDS=3` in your local demo process if you want to show all six stages within the walkthrough. It applies to new orders. With the 30-second default, have a completed demo receipt ready to show alongside the new order. [Loopback fixture setup](SETUP.md#full-loopback-demo-with-disposable-data), [hosted database setup](DATABASE.md)
 
 ## Before presenting
 
 - Verify `/api/health` returns connected. Start in a fresh browser profile with an empty cart, and choose Mangaluru Central. Check that Spice Junction and Urban Slice are visible.
-- Create a fictional demo account before the talk if hosted email confirmation is enabled. Use fictional names and addresses. With the fixture, any fresh `example.com` address that does not begin with `verify-` signs in immediately when registered.
+- For a hosted demonstration, prepare an authorized, confirmed demo account before the talk. Use fictional names and addresses for checkout. The fixture signs in a new `example.com` account immediately when its address starts with something other than `verify-`.
 - Leave the optional model disabled. Payments and delivery use the built-in simulation.
 
 | Time | Show | Expected result |
@@ -18,4 +18,4 @@ Allow 3–5 minutes for the walkthrough. Prepare the data service and open the a
 | 3:30–4:15 | Show the six-stage simulated timeline, follow it to Delivered, then open **Order history** and reopen the receipt. | The receipt and total persist. The timeline updates from server state. |
 | 4:15–4:45 | If time permits, choose **Reorder** and show the new cart quote. Finish on the REA evidence and traceability pages in the repository. | The current catalog is revalidated and the student can show which tests cover the journey. |
 
-If the hosted readiness check is blocked, present the disposable fixture and identify it as local verification. A loopback preview without the fixture can show discovery and the cart. Use the fixture or a ready Supabase project for authentication and checkout.
+Use the fixture for a full demo when hosted Auth or email is pending. Close by showing one research observation, the matching requirement and test, and how the Next.js server and PostgreSQL guarantee one order per payment session. For a future public demonstration, complete the release smoke checks on the assigned HTTPS origin first. [Evidence](../rea-study/evidence/README.md), [traceability](../rea-study/TRACEABILITY.md), [deployment verification](DEPLOYMENT.md#5-verify-the-live-release)

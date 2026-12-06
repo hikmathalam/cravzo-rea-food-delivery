@@ -39,8 +39,10 @@ export async function signupAction(_: FormResult, form: FormData): Promise<FormR
     password: input.data.password,
     options: { data: { display_name: input.data.name }, emailRedirectTo: callback.toString() },
   });
+  const confirmation = { message: "Check your email for a confirmation link, or sign in if your account is already confirmed." };
+  if (error?.code === "user_already_exists") return confirmation;
   if (error) return { error: authErrorMessage(error.code) };
-  if (!data.session) return { message: "Check your email for a confirmation link, then sign in." };
+  if (!data.session) return confirmation;
   redirect(input.data.next);
 }
 

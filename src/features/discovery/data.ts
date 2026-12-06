@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { buildDemoCatalog } from "../../../scripts/demo-catalog.mjs";
 import { readSupabaseConfig } from "@/lib/supabase/config";
@@ -29,14 +30,24 @@ type CatalogLoad = { catalog: Catalog; source: "supabase" | "preview" } | { cata
 const preview = (): CatalogLoad => ({ catalog: catalogSchema.parse(buildDemoCatalog()), source: "preview" });
 const unavailable: CatalogLoad = { catalog: null, source: "error" };
 
-export const loadCatalog = cache(async (): Promise<CatalogLoad> => {
+type CatalogRead = "browse" | "fresh";
+type CatalogConfig = Extract<ReturnType<typeof readSupabaseConfig>, { status: "configured" }>;
+
+async function readCatalog(config: CatalogConfig): Promise<Catalog> {
+  const entries = await Promise.all(Object.entries(tables).map(async ([key, table]) =>
+    [key, await readActiveRows(config, table)] as const));
+  return catalogSchema.parse(Object.fromEntries(entries));
+}
+
+// Only public rows are shared. Zone cookies and customer sessions stay outside this cache.
+const readBrowseCatalog = unstable_cache(readCatalog, ["cravzo-public-catalog-v1"], { revalidate: 30 });
+
+export const loadCatalog = cache(async (mode: CatalogRead = "browse"): Promise<CatalogLoad> => {
   const config = readSupabaseConfig(process.env);
   const usePreview = await allowLocalPreview();
   if (config.status !== "configured") return usePreview ? preview() : unavailable;
   try {
-    const entries = await Promise.all(Object.entries(tables).map(async ([key, table]) =>
-      [key, await readActiveRows(config, table)] as const));
-    const catalog = catalogSchema.parse(Object.fromEntries(entries));
+    const catalog = await (mode === "fresh" ? readCatalog(config) : readBrowseCatalog(config));
     if (catalog.zones.length === 0 && usePreview) return preview();
     return { catalog, source: "supabase" };
   } catch {
@@ -44,8 +55,8 @@ export const loadCatalog = cache(async (): Promise<CatalogLoad> => {
   }
 });
 
-export const getDiscovery = cache(async () => {
-  const [loaded, cookieStore] = await Promise.all([loadCatalog(), cookies()]);
+export const getDiscovery = cache(async (mode?: CatalogRead) => {
+  const [loaded, cookieStore] = await Promise.all([loadCatalog(mode), cookies()]);
   const zone = loaded.catalog ? selectZone(loaded.catalog, cookieStore.get(zoneCookie)?.value) : null;
   return { ...loaded, zone };
 });

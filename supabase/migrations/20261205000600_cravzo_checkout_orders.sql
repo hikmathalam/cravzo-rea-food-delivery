@@ -1,5 +1,7 @@
 begin;
 
+set local lock_timeout = '5s';
+
 alter table public.payment_sessions
   add column payment_method text check (payment_method in ('upi', 'card', 'cod')),
   add column checkout_request jsonb,
@@ -19,21 +21,19 @@ alter table public.payment_sessions
   add column discount_paise integer not null default 0 check (discount_paise between 0 and subtotal_paise),
   add column packaging_fee_paise integer not null default 0 check (packaging_fee_paise between 0 and 10000000),
   add column platform_fee_paise integer not null default 0 check (platform_fee_paise between 0 and 10000000),
-  add column tax_paise integer not null default 0 check (tax_paise between 0 and 1000000000),
-  drop column total_paise;
+  add column tax_paise integer not null default 0 check (tax_paise between 0 and 1000000000);
 alter table public.payment_sessions
-  add column total_paise integer generated always as
-    (subtotal_paise - discount_paise + delivery_fee_paise + packaging_fee_paise + platform_fee_paise + tax_paise) stored;
+  alter column total_paise set expression as
+    (subtotal_paise - discount_paise + delivery_fee_paise + packaging_fee_paise + platform_fee_paise + tax_paise);
 
 alter table public.orders
   add column discount_paise integer not null default 0 check (discount_paise between 0 and subtotal_paise),
   add column packaging_fee_paise integer not null default 0 check (packaging_fee_paise between 0 and 10000000),
   add column platform_fee_paise integer not null default 0 check (platform_fee_paise between 0 and 10000000),
-  add column tax_paise integer not null default 0 check (tax_paise between 0 and 1000000000),
-  drop column total_paise;
+  add column tax_paise integer not null default 0 check (tax_paise between 0 and 1000000000);
 alter table public.orders
-  add column total_paise integer generated always as
-    (subtotal_paise - discount_paise + delivery_fee_paise + packaging_fee_paise + platform_fee_paise + tax_paise) stored;
+  alter column total_paise set expression as
+    (subtotal_paise - discount_paise + delivery_fee_paise + packaging_fee_paise + platform_fee_paise + tax_paise);
 
 alter table public.order_events drop constraint order_events_check;
 alter table public.order_events add constraint order_events_stage_check check (

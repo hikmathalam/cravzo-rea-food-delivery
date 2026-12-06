@@ -58,7 +58,7 @@ export async function orderSession() {
 
 export async function startCheckout(input: z.infer<typeof checkoutInput>) {
   const { user } = await orderSession();
-  const { zone } = await getDiscovery();
+  const { zone } = await getDiscovery("fresh");
   if (zone?.slug !== input.cart.location) fail("ADDRESS_UNAVAILABLE");
   const { cart, addressId, method, requestKey, review } = input;
   return z.object({ id: z.uuid() }).parse(await serverRpc("cravzo_start_payment", {
@@ -102,7 +102,7 @@ export async function reorder(id: string) {
   const { supabase } = await orderSession();
   const [order] = await readOrders(supabase, id);
   if (!order) fail("NOT_FOUND");
-  const { catalog, zone, source } = await getDiscovery();
+  const { catalog, zone, source } = await getDiscovery("fresh");
   if (!catalog || !zone || source !== "supabase") fail("PRICING_UNAVAILABLE");
   const restaurant = catalog.restaurants.find(({ id }) => id === order.restaurantId);
   const items = order.items.map(({ itemId, quantity }) => ({ itemId, quantity }));

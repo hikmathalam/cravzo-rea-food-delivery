@@ -59,3 +59,63 @@ test("API boundaries reject unsupported requests without changing the selected a
   } });
   expect(invalid.status()).toBe(400);
 });
+
+test("isolates delivery areas and validates sold-out items on fresh quotes", async ({ request }) => {
+  const central = await request.get("/api/restaurants");
+  const centralListing = await central.json();
+  expect(centralListing.zone.slug).toBe("mangaluru-central");
+  expect(central.headers()["cache-control"]).toContain("no-store");
+  expect(centralListing.restaurants.map(({ rating }: { rating: number }) => rating))
+    .toEqual(centralListing.restaurants.map(({ rating }: { rating: number }) => rating).sort((a: number, b: number) => b - a));
+
+  const other = await request.get("/api/restaurants", { headers: { cookie: "cravzo-delivery-zone=surathkal" } });
+  const otherListing = await other.json();
+  expect(otherListing.zone.slug).toBe("surathkal");
+  expect(otherListing.restaurants.map(({ id }: { id: string }) => id))
+    .not.toEqual(centralListing.restaurants.map(({ id }: { id: string }) => id));
+  const unsupported = await request.post("/api/catalog/location", { data: { zone: "unsupported-demo-zone" } });
+  expect(unsupported.status()).toBe(404);
+  expect(unsupported.headers()["set-cookie"]).toBeUndefined();
+  expect((await request.get("/api/restaurants/11111111-1111-4111-8111-111111111111/menu")).status()).toBe(404);
+
+  const kitchen = centralListing.restaurants.find(({ slug }: { slug: string }) => slug === "urban-slice");
+  const menu = await (await request.get("/api/restaurants/" + kitchen.id + "/menu")).json();
+  const soldOut = menu.items.find(({ slug }: { slug: string }) => slug === "smoked-chicken-pizza");
+  const price = await request.post("/api/cart/price", {
+    data: { location: "mangaluru-central", items: [{ itemId: soldOut.id, quantity: 1 }] },
+  });
+  expect(await price.json()).toMatchObject({ totals: null, conflicts: [{ itemId: soldOut.id, code: "SOLD_OUT" }] });
+});
+
+test("sets production browser protections and keeps confirmation redirects private", async ({ request }) => {
+  const headers = (await request.get("/")).headers();
+  expect(headers["x-powered-by"]).toBeUndefined();
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+  expect(headers["x-frame-options"]).toBe("DENY");
+  expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+
+  const callback = await request.get("/auth/confirm?token_hash=invalid&type=email", { maxRedirects: 0 });
+  expect(callback.status()).toBe(307);
+  expect(callback.headers()["referrer-policy"]).toBe("no-referrer");
+  expect(callback.headers()["cache-control"]).toContain("no-store");
+  expect(new URL(callback.headers().location).pathname).toBe("/login");
+});
+
+test("keeps regular search input disabled until its client script can hydrate", async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/\/_next\/static\/chunks\/app\/search\/page-[^/]+\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  try {
+    await page.goto("/search", { waitUntil: "commit" });
+    await expect(page.getByRole("searchbox", { name: "Dish or restaurant" })).toBeDisabled();
+  } finally {
+    release();
+  }
+  const field = page.getByRole("searchbox", { name: "Dish or restaurant" });
+  await field.fill("Garden Biryani");
+  await expect(page.getByRole("heading", { name: "Garden Biryani", exact: true })).toBeVisible();
+});

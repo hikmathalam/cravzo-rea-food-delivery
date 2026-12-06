@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   }
 
   const { query, useAI } = input.data;
-  const { catalog, source, zone } = await getDiscovery();
+  const { catalog, source, zone } = await getDiscovery("fresh");
   if (source !== "supabase" || !catalog || !zone) {
     const vocabulary = { categories: [], cuisines: [] };
     const intent = parseFoodQuery(query, vocabulary);

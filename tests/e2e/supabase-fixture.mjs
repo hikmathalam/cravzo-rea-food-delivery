@@ -81,7 +81,17 @@ const server = createServer(async (req, res) => {
     const route = req.method + " " + url.pathname;
     if (route === "GET /auth/v1/settings") return json(res, 200, { external: { email: true } });
     if (req.method === "GET" && publicCatalog.has(url.pathname)) {
-      const rows = publicCatalog.get(url.pathname);
+      const sort = (url.searchParams.get("order") ?? "").split(",").filter(Boolean);
+      const rows = publicCatalog.get(url.pathname).toSorted((left, right) => {
+        for (const term of sort) {
+          const [field, direction] = term.split(".");
+          const a = left[field], b = right[field];
+          const difference = typeof a === "number" && typeof b === "number"
+            ? a - b : String(a ?? "").localeCompare(String(b ?? ""));
+          if (difference) return direction === "desc" ? -difference : difference;
+        }
+        return 0;
+      });
       const offset = Number(url.searchParams.get("offset") ?? 0);
       const limit = Number(url.searchParams.get("limit") ?? rows.length);
       return json(res, 200, rows.slice(offset, offset + limit));
@@ -89,6 +99,7 @@ const server = createServer(async (req, res) => {
 
     if (route === "POST /auth/v1/signup") {
       const input = await body(req);
+      if (users.has(input.email)) return json(res, 422, { code: "user_already_exists", msg: "Fixture user exists" });
       const user = { id: randomUUID(), email: input.email, name: input.data.display_name,
         password: input.password, confirmed: !input.email.startsWith("verify-") };
       await db.query("insert into auth.users (id,email,raw_user_meta_data) values ($1,$2,$3::jsonb)",

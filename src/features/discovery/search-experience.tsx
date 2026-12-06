@@ -13,6 +13,7 @@ type RequestState = { key: string; result: SearchResult | null; error: string };
 export function SearchExperience({ initialQuery, initialCategory, categories, zone, popularTerms }: {
   initialQuery: string; initialCategory: string; categories: Category[]; zone?: string; popularTerms: string[];
 }) {
+  const [ready, setReady] = useState(false);
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState(initialCategory);
   const [attempt, increment] = useState(0);
@@ -32,6 +33,8 @@ export function SearchExperience({ initialQuery, initialCategory, categories, zo
       id: item.id, name: item.name, href: `/restaurants/${item.restaurant_slug}#dish-${item.slug}`,
     })),
   ] : [];
+
+  useEffect(() => { setReady(true); }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -64,21 +67,21 @@ export function SearchExperience({ initialQuery, initialCategory, categories, zo
         <Search size={21} className="text-muted shrink-0" aria-hidden="true" />
         <label htmlFor="catalog-search" className="sr-only">Dish or restaurant</label>
         <input id="catalog-search" name="q" type="search" placeholder="Search for a dish or restaurant" maxLength={80}
-          value={query} onChange={(event) => setQuery(event.target.value)} />
+          disabled={!ready} value={query} onChange={(event) => setQuery(event.target.value)} />
         {category && <input type="hidden" name="category" value={category} />}
-        <button type="submit" className="action-link">Search</button>
+        <button type="submit" className="action-link" disabled={!ready}>Search</button>
       </form>
 
       {categories.length > 0 && <div className="chip-row search-categories" role="group" aria-label="Filter search by category">
-        <button type="button" className="filter-chip" aria-pressed={!category} onClick={() => setCategory("")}>All categories</button>
-        {categories.map((row) => <button type="button" className="filter-chip" key={row.id} onClick={() => setCategory(row.slug)}
+        <button type="button" className="filter-chip" disabled={!ready} aria-pressed={!category} onClick={() => setCategory("")}>All categories</button>
+        {categories.map((row) => <button type="button" className="filter-chip" key={row.id} disabled={!ready} onClick={() => setCategory(row.slug)}
           aria-pressed={category === row.slug}>{row.name}</button>)}
       </div>}
 
       {!wantsResults && <section className="search-suggestions" aria-label="Search suggestions">
         <h2>Try a search</h2>
         {popularTerms.length ? <div className="chip-row">
-          {popularTerms.map((name) => <button key={name} type="button" className="filter-chip" onClick={() => setQuery(name)}>{name}</button>)}
+          {popularTerms.map((name) => <button key={name} type="button" className="filter-chip" disabled={!ready} onClick={() => setQuery(name)}>{name}</button>)}
         </div> : <p className="text-muted">Enter a dish or restaurant name to get started.</p>}
       </section>}
 

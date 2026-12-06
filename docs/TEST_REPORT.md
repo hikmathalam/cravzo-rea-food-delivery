@@ -4,6 +4,41 @@ Audit date **5 December 2026**
 
 The audit covered the Next.js application, its Supabase-facing routes and SQL migrations, Smart Food Finder, and the retained SQLite prototype. Functional browser tests ran in desktop and mobile Chromium against a local Supabase HTTP fixture backed by disposable PostgreSQL. The SQL regressions applied all six migrations. The hosted setup check was read-only. All orders, addresses and payment outcomes used fictional test data.
 
+## Phase 7 final audit — 6 December 2026
+
+| Check | Actual result |
+| --- | --- |
+| `npm run lint`, `npm run typecheck`, `npm run build` | All exit 0 on the final source. |
+| `npm test` | 51 Vitest and nine Node cases passed. The two PostgreSQL integration cases cover checkout/RLS and migration from 005. |
+| `npm run test:e2e` | 54 passed across desktop and mobile Chromium. Preserved the original 44 and added five cases in each browser project. |
+| Fixture viewport and accessibility sweep | 105 visits across 320, 375, 390, 768, 1024, 1440 and 1920 px. Zero document overflow and zero axe violations on 15 sampled 320 px pages. Keyboard cart focus passed. The 1920 px hero retained its two-line layout. The intentional 404 was the only console error. |
+| `npm audit --json` | Zero reported advisories across the locked tree. |
+| `npm run db:seed` and `npm run check:setup` | Passed on the hosted database after checking seed safety. Catalog rows and purchase/event fingerprints were identical before and after. |
+| Phase 7 hosted browser and API smoke | The production build on loopback rendered hosted catalog data, returned a fresh ₹285.45 cart quote and rejected anonymous order access. The real token-hash callback created an HttpOnly session. The owner could read the finished demo receipt with `private, no-store`. A second account received 404. The configured server key was absent from 54 public build assets. |
+| Email and public deployment | Signup and confirmation are enabled in hosted Auth. A generated test link that sends no email exercised the callback. Its provider target did not preserve the requested local callback. Actual inbox receipt and public deployment remain pending. |
+
+The fixture covers the home and menu journey, location changes, categories, cuisine and restaurant filters, rating order, food and restaurant search, signup and login, logout and revoked cookies, account and addresses, cart edits and switching, coupons, checkout, all mock-payment outcomes, receipt and tracking, cancellation, history, and reorder. Some negative payment cases also run in PostgreSQL integration rather than the browser. Phase 6 below records the earlier full purchase journey against hosted Supabase. Phase 7 reused existing synthetic accounts and a finished receipt.
+
+The first Phase 7 browser run caught a global referrer policy overriding the confirmation route, missing sort behavior in the fixture and ambiguous locators in two new cases. The final run verified the corrected route headers, fixture behavior and precise assertions. See [bug fixes](BUG_FIX_REPORT.md), [security](SECURITY_AUDIT.md) and [performance](PERFORMANCE_REPORT.md).
+
+## Phase 6 hosted verification — 6 December 2026
+
+The production Next.js build ran on loopback against the linked hosted Supabase project. Verification used two isolated synthetic Auth accounts, fictional addresses and simulated payments. Email confirmation was set when provisioning the accounts. Email delivery was outside this test.
+
+| Case | Expected | Actual |
+| --- | --- | --- |
+| Upgrade from 005 | Extend the two stored totals without dropping columns or changing old receipts | Local regression preserved both column identities, a dependent index, legacy totals, snapshots, timestamps and events. Hosted 006 applied once after a one-file preview and an empty-table check. |
+| Home to checkout | Hosted catalog, sign-in, saved address and server quote | Live browser opened Spice Junction, added Garden Biryani, signed in, saved and edited its address, selected it and received a ₹285.45 quote. |
+| Failed payment and duplicate confirmation | Cart survives failure. Confirming twice returns one receipt | Card decline and retry passed. A browser confirmation overlapping an API confirmation returned one order ID. The cart cleared on success. |
+| UPI, coupon and cash | Mock methods use the authoritative totals and receipt payment status | The UPI receipt used the ₹473.40 FIRST50 quote. Cash on delivery recorded `cash_due`. |
+| Expiry and cancelled payment | Neither terminal session can create an order | Approval after cancellation returned `cancelled`. A backdated synthetic session returned `expired` through the hosted API. |
+| Tracking and order history | Stages survive refresh, logout/login and restart. Early cancellation is terminal | All six stages, the receipt and history persisted. Reorder used the current catalog. Early cancellation stayed terminal and late cancellation returned HTTP 409. |
+| Input and pricing | Invalid quantity, PIN, address, coupon and review are rejected | Hosted routes rejected those inputs. A forged grand total returned `PRICE_CHANGED`. |
+| Ownership and direct writes | Anonymous and foreign-account operations are rejected and customer writes are denied | Tested anonymous HTTP 401, foreign order/payment HTTP 404, RLS exclusion and direct payment-status and subtotal updates rejected with PostgreSQL 42501. |
+| Preservation and secrets | RLS stays enabled, catalog rows match, and the server key stays out of public assets | All 12 tables still have RLS. Catalog and pricing row snapshots matched exactly. Public build assets did not contain the configured server key. |
+
+`npm run db:seed`, `npm run check:setup`, `npm run lint`, `npm run typecheck` and `npm run build` passed. `npm test` passed 51 Vitest cases and nine Node tests. The separate fixture run passed all 44 Playwright cases on desktop and mobile Chromium. A final hosted query found two synthetic accounts, three unique receipts, and five payment sessions, including one cancelled and one expired session.
+
 ## Final submission verification — 5 December 2026
 
 The submission rerun used Node.js 26.13.1. Hosted readiness and disposable verification are shown separately.
@@ -99,8 +134,8 @@ The initial rerun exposed a full disk that prevented Chromium from writing two t
 
 ## Remaining limitations
 
-- Hosted Supabase still requires its schema and seed. Hosted checkout, RLS deployment and actual email delivery remain unverified. The local fixture exercised migrations, RLS, payment and orders. [Database setup guide](DATABASE.md)
-- The workspace lacks Git metadata. The audit verified ignore rules in an isolated Git repository. Tracked files, prior commits and remotes could not be inspected.
+- Hosted checkout and deployed RLS were verified on 6 December. Actual email delivery and the public web deployment remain outside the browser test. [Database setup guide](DATABASE.md)
+- The earlier submission audit verified ignore rules in an isolated Git index. The hosted Phase 6 backup is under the Git-ignored `data/` directory.
 - Browser results cover Chromium desktop and mobile emulation. Automated axe checks and a keyboard walkthrough covered the sampled pages. Physical-device, Safari, Firefox and manual screen-reader testing remain outside these results.
 - Payments, order tracking and provider responses in the tests were simulations. The hosted model integration was not exercised.
 

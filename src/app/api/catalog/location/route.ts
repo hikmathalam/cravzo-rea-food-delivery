@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   if (!input.success) {
     return Response.json({ error: "Choose a supported delivery area." }, { status: 400, headers });
   }
-  const { catalog } = await loadCatalog();
+  const { catalog } = await loadCatalog("fresh");
   if (!catalog) {
     return Response.json({ error: "Delivery areas are unavailable. Please try again." }, { status: 503, headers });
   }

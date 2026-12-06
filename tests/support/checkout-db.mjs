@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { readdir, readFile } from "node:fs/promises";
 import { buildDemoCatalog } from "../../scripts/demo-catalog.mjs";
 
-export async function createCheckoutDatabase() {
+export async function createCheckoutDatabase({ through = Infinity } = {}) {
   const db = new PGlite();
   try {
     await db.exec(`
@@ -17,7 +17,7 @@ export async function createCheckoutDatabase() {
       grant usage on schema auth to anon, authenticated, service_role;
     `);
     const directory = new URL("../../supabase/migrations/", import.meta.url);
-    const migrations = (await readdir(directory)).filter((file) => file.endsWith(".sql")).sort();
+    const migrations = (await readdir(directory)).filter((file) => file.endsWith(".sql") && Number(file.split("_")[0]) <= through).sort();
     for (const migration of migrations) await db.exec(await readFile(new URL(migration, directory), "utf8"));
     await db.transaction(async (tx) => {
       await tx.exec("set local role service_role");

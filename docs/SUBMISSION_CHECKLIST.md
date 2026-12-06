@@ -1,20 +1,20 @@
 # Academic REA submission checklist
 
-## Ready in the local submission
+## Complete in the release candidate
 
-- [x] README explains the objective, independent implementation, reference sources, features, setup and limitations.
-- [x] REA study includes observations, flows, feature and rule analysis, data and API design, edge cases, and requirement-to-code-to-test traceability.
-- [x] Evidence log identifies checked public sources and existing images. Captures containing account, cart or address information are excluded from the publication candidate.
-- [x] Architecture, database, API, setup, testing, deployment and demo documentation match the Next.js app.
-- [x] The examples use placeholders. A temporary Git index excluded private environment files, build and test output, and account or address captures. The credential scan found no configured secret or unrecognized credential pattern.
-- [x] Cravzo screenshots came from the actual local build. The README links them separately from research evidence.
-- [x] The full journey works in the disposable local fixture with rule-based search and simulated payments.
-- [x] Migration and seed checks exercised all six migrations and repeated seed calls locally. The [test report](TEST_REPORT.md) records the actual scope and results.
-- [x] The local [demo instructions](DEMO_GUIDE.md) and [release commands](DEPLOYMENT.md) are included.
+- [x] The README credits the Swiggy reference application and the Tezly reference repository, and describes Cravzo's independent branding, code, backend, database and fictional catalog.
+- [x] The REA study includes observations, user flows, feature analysis, business rules, API design, a data model, edge cases, design decisions and requirement-to-code-to-test traceability.
+- [x] The [evidence log](../rea-study/evidence/README.md) records the provenance of public reference captures. The README includes genuine Cravzo screenshots from the local build.
+- [x] The working release and existing Git history were scanned for configured secrets, credential patterns and sensitive paths. The environment template contains placeholders and private environment files, evidence, database snapshots and generated output are Git-ignored.
+- [x] Hosted readiness passed. Six migrations are recorded, RLS is enabled on all 12 application tables, and the catalog, seven active cart pricing rules and historical receipts match the prior audit.
+- [x] Phase 8 lint, TypeScript and production build passed. All 60 unit and integration tests and 54 fixture-based browser cases passed. npm reported zero advisories.
+- [x] The [project summary](PROJECT_SUMMARY.md), [demo guide](DEMO_GUIDE.md) and [deployment instructions](DEPLOYMENT.md) are complete. The [REA review](REA_COMPLIANCE.md) records that the official assessment rubric was unavailable.
 
-## Pending for a hosted submission
+## Pending publication and live verification
 
-- [ ] Choose the authorized GitHub repository. Review existing remote history if publishing into a repository that already has commits.
-- [ ] Apply and seed the schema in the chosen Supabase project. Require a connected readiness check with that configuration.
-- [ ] Obtain authorization to publish and deploy, then follow the GitHub and Vercel steps. Set the actual canonical origin and Auth callback.
-- [ ] Verify sign-in, email confirmation if enabled, payment simulation and history against the final origin. Record the test date and real URL only after verification.
+- [ ] Obtain explicit authorization for the GitHub push and public Vercel deployment.
+- [ ] Publish the reviewed commit to the existing GitHub origin and deploy from `main`.
+- [ ] Set the canonical HTTPS origin in Vercel and Supabase. Add the `/auth/confirm` callback and configure custom SMTP for public registration.
+- [ ] Receive a confirmation email in an authorized inbox and verify the link and session on the canonical origin.
+- [ ] Run the live desktop and mobile smoke checks, including private route and order ownership checks. Record the verified URL and results.
+- [ ] Collect any additional materials specified by the assessor when the official rubric is available.

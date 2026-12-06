@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   if (!input.success) return Response.json(emptyQuote(cartInputErrors(input.error)), { status: 400, headers });
 
   try {
-    const { catalog, source } = await loadCatalog();
+    const { catalog, source } = await loadCatalog("fresh");
     if (source === "error") return unavailable();
     const rules = await loadPricingRules(source);
     const quote: CartPriceResponse = { ...priceCart(input.data, catalog, rules), source };

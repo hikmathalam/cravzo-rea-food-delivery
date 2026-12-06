@@ -23,6 +23,12 @@ The application calls these routes on its own origin. Public discovery uses the 
 
 Sign-up, sign-in and logout use the UI's server actions. Private responses use `Cache-Control: private, no-store`. JSON commands require `Content-Type: application/json` and reject cross-origin browser requests. Location, Finder, cart and checkout/payment command bodies have byte limits. Requests that exceed the applicable limit receive 413.
 
+## Caching and recovery
+
+Public browse routes can reuse a server-side catalog snapshot with 30-second revalidation. The delivery zone is chosen per request. The HTTP listing and search responses continue to use `no-store`. Cart quotes, delivery-zone changes, Smart Food Finder and checkout or reorder validation read the current catalog. Payment and order responses retain `private, no-store`.
+
+Order tracking uses the returned polling interval. After a transient failure, the page checks again in five seconds and offers an immediate retry. The persisted order remains authoritative. Confirmation redirects use `no-store` and `Referrer-Policy: no-referrer`.
+
 ## Cart and payment contracts
 
 Cart items contain only `{itemId, quantity}`. Quantities are integers between 1 and 9. Duplicate lines and browser-supplied price fields fail input validation. The quote builds `unitPricePaise` and `lineTotalPaise` from the current menu. The totals consist of `subtotalPaise`, `discountPaise`, `deliveryChargePaise`, `packagingChargePaise`, `platformChargePaise`, `simulatedTaxPaise` and `grandTotalPaise`. Availability conflicts and multiple restaurants can leave totals null. An invalid coupon results in an undiscounted quote and a user-facing error.
@@ -30,6 +36,14 @@ Cart items contain only `{itemId, quantity}`. Quantities are integers between 1 
 Checkout's `cart` is the cart payload above. Set `confirmed` to true only after the shopper confirms, and send the displayed quote's `items` and `totals` in `review`. The server compares the review to its current calculation. The method is `upi`, `card` or `cod`. Send a stable `requestKey` of 8–100 ASCII letters, digits, underscores or hyphens for identical retries.
 
 Payment actions are `approve`, `decline`, `retry`, `cancel` and `confirm_cod`. Possible status values are `pending`, `approved`, `declined`, `cancelled` and `expired`. Only approval or COD confirmation can create an order. A repeated approval after success returns the same order ID. No real UPI or card credentials are accepted.
+
+## Checkout state and access
+
+Checkout validates the authenticated shopper, address ownership and active delivery area. It rechecks the restaurant, menu and coupon against current database rules. The reviewed amounts detect a stale or altered bill. An altered review returns HTTP 409 with `PRICE_CHANGED`, and the caller must review the current bill before resubmitting.
+
+The database locks the payment session during confirmation. Concurrent confirmations return the same order ID. A decline retains the cart and permits retry. Cancelling a session or reaching its 15-minute expiry prevents order creation. Confirming cash on delivery creates a receipt with `paymentStatus: "cash_due"`. The approved receipt contains the address snapshot, item snapshot, authoritative totals and server timestamps.
+
+Order details expose the current status, recorded events and the next polling delay. Server-side progression is based on the stored placement time and per-order stage interval. A cancelled order remains terminal. A cancellation request after preparation begins returns HTTP 409 with `CANCELLATION_CLOSED`. Another shopper's receipt and payment session return HTTP 404.
 
 ## Errors and recovery
 

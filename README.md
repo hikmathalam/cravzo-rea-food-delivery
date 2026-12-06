@@ -29,7 +29,20 @@ Next.js 15 App Router, React 19, strict TypeScript, Tailwind CSS, Lucide React, 
 | `tests/`, `supabase/tests/` | Unit, PostgreSQL and browser coverage |
 | `src/server.js`, `src/prototype-assets/`, `test/` | Retained Phase 1 SQLite prototype and integration tests |
 
-The Next.js server verifies identity, validates commands and uses PostgreSQL for atomic payment and order writes. The browser stores cart intent locally and receives authoritative quotes from the server. See the [architecture](docs/ARCHITECTURE.md) and [API reference](docs/API.md).
+The Next.js server verifies identity, validates commands and uses PostgreSQL for atomic payment and order writes. The browser stores cart selections locally and receives authoritative quotes from the server.
+
+```mermaid
+flowchart LR
+    Browser["Browser · React UI and saved cart"]
+    Next["Next.js App Router · pages and route handlers"]
+    Auth["Supabase Auth · email/password and sessions"]
+    DB["Supabase PostgreSQL · RLS and transactions"]
+    Browser <-->|Pages and same-origin requests| Next
+    Next <-->|Account and session| Auth
+    Next <-->|Catalog, prices and orders| DB
+```
+
+The database has 12 application tables for service areas, restaurants, menus, account profiles, addresses, pricing, payment sessions and orders. Totals use integer paise. Order line items and addresses are saved as purchase snapshots. A PostgreSQL function consumes an eligible payment session and creates one order in a transaction. Tracking uses saved timestamps and per-order stage duration. [Architecture](docs/ARCHITECTURE.md), [database and migration guide](docs/DATABASE.md), [API reference](docs/API.md)
 
 ## Install and run
 
@@ -40,7 +53,7 @@ npm ci
 npm run dev
 ```
 
-Open [the local app](http://127.0.0.1:3000). Without Supabase, the loopback UI can show a labeled browse-and-cart preview. For the complete journey, copy [the environment template](.env.example) to `.env.local`, configure a Supabase project, apply all six migrations, then run the following.
+Open [the local app](http://127.0.0.1:3000). Without Supabase, the loopback UI can show a labeled browse-and-cart preview. For the complete journey, copy `.env.example` to `.env.local` and fill in the connection values. The linked hosted database already has all six migrations and the seed catalog. For a fresh database, follow the migration guide and run the seed steps below. [Environment template](.env.example), [apply migrations](docs/DATABASE.md#apply-migrations)
 
 ```sh
 npm run db:seed -- --dry-run
@@ -48,7 +61,7 @@ npm run db:seed
 npm run check:setup
 ```
 
-Set the project API URL and publishable key, the server-only `SUPABASE_SECRET_KEY`, and the exact browser origin in `NEXT_PUBLIC_APP_URL`. Leave `CRAVZO_SMART_OPENAI_API_KEY` empty for rule-based search. The [setup guide](docs/SETUP.md) lists every variable and shows how to run the full application locally with its disposable fixture. The [database guide](docs/DATABASE.md) has the migration and Auth steps.
+Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, the server-only `SUPABASE_SECRET_KEY`, and the browser origin in `NEXT_PUBLIC_APP_URL`. Leave `CRAVZO_SMART_OPENAI_API_KEY` empty for rule-based search. The setup guide lists the optional variables and shows how to run the full application with its disposable loopback fixture. [Setup guide](docs/SETUP.md), [database guide](docs/DATABASE.md)
 
 ## Verify
 
@@ -62,11 +75,20 @@ npm run test:e2e
 npm run check:setup
 ```
 
-The browser suite builds the application and uses a loopback Supabase HTTP fixture with a disposable PostgreSQL database. The setup check is separate and reports readiness of the configured Supabase project. See the [test report](docs/TEST_REPORT.md) for executed results.
+On 6 December 2026, `npm run check:setup` confirmed the hosted database was connected. Lint, strict TypeScript and the production build passed. `npm test` passed all 60 unit and integration cases. Playwright passed all 54 desktop and mobile Chromium cases using a loopback Supabase HTTP fixture backed by disposable PostgreSQL. The npm registry reported zero advisories. [Phase 8 progress](PROGRESS.md#phase-8-release-preparation--6-december-2026), [test report](docs/TEST_REPORT.md)
 
 ## Submission and deployment
 
-Follow the [deployment guide](docs/DEPLOYMENT.md) for Git commands, Supabase configuration and Vercel import and verification. Rehearse with the [3–5 minute demo guide](docs/DEMO_GUIDE.md) and review the [submission checklist](docs/SUBMISSION_CHECKLIST.md).
+The release candidate is ready for academic review. Publishing the current Git changes and deploying to Vercel require authorization. [Project summary](docs/PROJECT_SUMMARY.md), [deployment guide](docs/DEPLOYMENT.md), [3–5 minute demo](docs/DEMO_GUIDE.md), [submission checklist](docs/SUBMISSION_CHECKLIST.md)
+
+## Phase 7 verification
+
+The final audit passed 60 unit and integration tests and 54 fixture browser cases. The production build was also tested on loopback against hosted Supabase. The local viewport audit found no document overflow in 105 visits. The [test report](docs/TEST_REPORT.md) distinguishes those checks from public deployment and email delivery.
+
+- [Security audit](docs/SECURITY_AUDIT.md) and [bug fixes](docs/BUG_FIX_REPORT.md)
+- [Performance and responsive measurements](docs/PERFORMANCE_REPORT.md)
+- [Deployment readiness and email configuration](docs/DEPLOYMENT_READINESS.md)
+- [REA compliance review](docs/REA_COMPLIANCE.md)
 
 ## Screenshots
 
@@ -79,5 +101,5 @@ Captured in Chromium on 5 December 2026 from Cravzo's local fixture with fiction
 ## Known limitations
 
 - Delivery areas, kitchens, fees, coupons, payment and order tracking are simulations. The project uses no live delivery service or actual payment credentials. Restaurant offer labels are sample catalog data. FIRST50 is the promotion applied by the pricing engine.
-- A hosted demo requires a migrated and seeded Supabase project, matching Auth callback settings and a working server secret. Hosted readiness and email delivery are reported separately from fixture verification.
+- The hosted database is ready. Public deployment, canonical HTTPS Auth configuration and real confirmation-email delivery are pending. The official REA assessment rubric was unavailable. [Deployment guide](docs/DEPLOYMENT.md), [REA compliance review](docs/REA_COMPLIANCE.md)
 - Browser verification covers desktop and mobile Chromium emulation. Optional provider behavior is tested with mock responses. The local SQLite prototype is kept for REA history.

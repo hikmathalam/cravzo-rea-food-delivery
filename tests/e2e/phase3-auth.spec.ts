@@ -72,3 +72,37 @@ test("loads the local fallback if a kitchen image fails", async ({ page }) => {
   await expect(image).toHaveAttribute("src", "/food/fallback.webp");
   await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
 });
+
+test("leaves the original account intact after repeated signup and rejects revoked cookies", async ({ page }) => {
+  const email = "duplicate-" + randomUUID() + "@example.com";
+  const password = "Cravzo original password 39!";
+  await page.goto("/signup");
+  await page.getByLabel("Name").fill("Original Shopper");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL("/account");
+  const cookies = (await page.context().cookies()).filter(({ name }) => name.startsWith("sb-"));
+  expect(cookies.length).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL("/login");
+
+  await page.context().addCookies(cookies);
+  const revoked = await page.request.get("/api/orders");
+  expect(revoked.status()).toBe(401);
+  await page.goto("/checkout");
+  await expect(page).toHaveURL("/login?next=%2Fcheckout");
+
+  await page.goto("/signup");
+  await page.getByLabel("Name").fill("Replacement Shopper");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("Cravzo second password 69!");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText(/Check your email for a confirmation link/)).toBeVisible();
+
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Original Shopper" })).toBeVisible();
+});

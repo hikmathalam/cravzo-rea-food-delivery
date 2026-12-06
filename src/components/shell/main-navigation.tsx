@@ -20,7 +20,7 @@ export function MainNavigation({ signedIn, zone }: { signedIn: boolean; zone: st
       {links.map(({ href, label, Icon }) => (
         <Link key={href} href={href}
           aria-current={pathname === href || pathname.startsWith(href + "/") ? "page" : undefined}
-          className="navigation-link">
+          className="navigation-link" prefetch={false}>
           <Icon aria-hidden="true" size={18} />
           <span>{label}</span>
         </Link>

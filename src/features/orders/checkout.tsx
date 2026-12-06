@@ -87,7 +87,7 @@ export function Checkout({ initialAddresses, zone, zones, checkoutReady }: {
                   <span><strong>{address.label}</strong><small>{[address.line1, address.line2, address.postal_code].filter(Boolean).join(", ")}</small>
                     {address.zone_id !== zone?.id && <small>Outside the selected delivery area</small>}</span>
                 </label>
-                <button className="text-link" type="button" disabled={saving} onClick={() => setEditing(address)}>Edit {address.label}</button>
+                <button className="text-link" type="button" aria-label={`Edit ${address.label}`} disabled={saving} onClick={() => setEditing(address)}>Edit</button>
               </div>
             ))}
           </fieldset>}

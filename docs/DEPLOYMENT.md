@@ -1,60 +1,85 @@
 # GitHub and Vercel deployment
 
-Run publishing and deployment steps only after authorization. Use an empty GitHub repository for a first publication and an authorized Supabase project for the deployed data. The Next.js application lives in the repository root.
+The release candidate is in the Cravzo repository root on `main`. The project already has a GitHub `origin` and a working hosted Supabase database. Public release is pending authorization.
 
-## 1. Verify the local candidate
+## 1. Review and commit the local candidate
 
-Run `npm ci`, `npm run check`, `npm test`, `npm run build`, `npx playwright install chromium` and `npm run test:e2e`. Verify `.env.example` has placeholders and keep actual values in ignored environment files or encrypted deployment settings. The evidence log identifies captures excluded from publication.
-
-## 2. Publish Git history
-
-For a folder with no existing Git metadata, run the following from the root. In a repository that already has history, skip `git init`, review `git status` and keep its existing history.
+From the repository root, verify that `origin` is the intended GitHub repository and compare the branches. Review any unexpected divergence before committing.
 
 ```sh
-git init -b main
+git status --short --branch
+git remote -v
+git fetch origin
+git log --left-right --oneline origin/main...main
 git add -A
 git diff --cached --check
 git diff --cached --name-only
-git ls-files -- ".env*" ".vercel/" "rea-study/evidence/"
-git commit -m "Prepare Cravzo academic REA submission"
+git ls-files -- ".env*" "data/" ".vercel/" "rea-study/evidence/"
 ```
 
-Review the staged paths before committing. Under `.env*` only `.env.example` should appear. The evidence list should contain the log and the approved captures. Inspect existing history separately if you are using an existing repository.
-
-After review and authorization, replace `YOUR_ACCOUNT` and `YOUR_REPO` with the empty repository's actual owner and name. If `origin` already exists, use `git remote -v` to verify the destination and skip the add command when the destination is correct.
+Only `.env.example` should appear for `.env*`. The evidence log lists the reference captures included in the release. Review the staged contents, confirm there are no local dumps or credentials, and commit locally.
 
 ```sh
-git remote add origin https://github.com/YOUR_ACCOUNT/YOUR_REPO.git
+git commit -m "Prepare Cravzo academic REA release"
+```
+
+After explicit authorization to publish, run the push below. A connected Vercel project may deploy automatically when `main` changes, so verify the integration before pushing.
+
+```sh
 git push -u origin main
 ```
 
-## 3. Prepare Supabase
+## 2. Verify the existing Supabase project
 
-1. In the chosen project, confirm email/password Auth and the Data API are enabled. Obtain the project API origin, publishable key, and server-only secret key. Use the same project for all three.
-2. Follow the [migration commands](DATABASE.md#apply-migrations) to link, preview and apply all six migrations. Point a local ignored `.env.local` at the same project.
-3. Run `npm run db:seed -- --dry-run`, `npm run db:seed`, and `npm run check:setup` in that order. The last command must return connected before you demonstrate checkout.
-4. In Supabase **Authentication → URL Configuration**, set the Site URL to the canonical HTTPS origin and add the complete callback URL ending in `/auth/confirm` as a redirect. For preview testing, use a stable HTTPS origin with its own exact callback and appropriate preview configuration. See the [Supabase redirect documentation](https://supabase.com/docs/guides/auth/redirect-urls).
+Use the API URL, publishable key and server secret from the same existing project. Its six migrations, 12 RLS-enabled application tables, eight restaurants, 40 dishes, eight categories, four zones and seven active cart pricing rules were verified during Phase 8. The linked database is ready for deployment. Run `npm run check:setup` with the existing ignored `.env.local` to verify connectivity again. Keep the synthetic QA accounts and order records while publication is pending. The [database guide](DATABASE.md) has migration and seed instructions for reproducing the schema.
 
-## 4. Import into Vercel
+## 3. Configure Supabase Auth
 
-1. Choose **Add New → Project** and import the GitHub repository. Select **Next.js** as the framework and the repository root as the root directory. Use `npm ci` as the Install Command and `npm run build` as the Build Command. Leave the framework output setting at its default.
-2. Select Node.js 26.x, which matches the locally verified major and satisfies the repository's engine range. Keep the default Next.js server runtime.
-3. Under **Environment Variables**, add the values below for the target environment. Use a single canonical HTTPS app origin in `NEXT_PUBLIC_APP_URL`. If the final origin is assigned only after the initial deployment, save it once Vercel assigns it, update the Supabase Auth settings, and redeploy before testing sign-in.
-4. Choose **Deploy** only after authorization. After changing public environment variables, redeploy so Next.js includes the new values in the build. Preview and Production values are scoped separately. Do not set the test harness flag `CRAVZO_PLAYWRIGHT` on Vercel.
+Choose the actual canonical application origin, including its `https://` scheme, with no path, query or trailing slash. In the existing Supabase project, open **Authentication → URL Configuration**.
 
-| Vercel variable | Value |
+| Setting | Exact format |
 | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | The chosen project's Supabase API origin |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Its publishable key |
-| `SUPABASE_SECRET_KEY` | Its secret key, stored as a sensitive server variable |
-| `NEXT_PUBLIC_APP_URL` | The assigned canonical HTTPS origin, with no path |
-| `ORDER_SIM_SECONDS` | Optional stage interval. Use `3` for a brief academic demo or omit for 30 seconds. |
-| `CRAVZO_SMART_OPENAI_API_KEY` | Optional sensitive server variable. Omit to use rule-based search. |
+| Site URL | `<HTTPS_APP_ORIGIN>` |
+| Redirect URLs | `<HTTPS_APP_ORIGIN>/auth/confirm` |
+| Vercel Production `NEXT_PUBLIC_APP_URL` | `<HTTPS_APP_ORIGIN>` |
 
-See [Vercel GitHub import](https://vercel.com/docs/git/vercel-for-github), [environment settings](https://vercel.com/docs/environment-variables) and [Node versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions).
+Replace the placeholder with the assigned origin. Signup normally requests `/auth/confirm?next=%2Faccount` or `/auth/confirm?next=%2Fcheckout` on that origin. The confirmation handler exchanges an authorization code or verifies a signup token hash, creates the session and follows a validated return path. Use the canonical origin when signing up and testing. For an alternate origin such as a stable preview, allow the exact redirect targets needed for the flow there, including the query when used, for example `<HTTPS_PREVIEW_ORIGIN>/auth/confirm?next=%2Faccount`. Localhost callbacks belong to development. [Supabase redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
 
-## 5. Verify the assigned environment
+Keep email/password Auth and email confirmation enabled. The current Auth settings endpoint reports that signup, the email provider and confirmation are enabled. Verify the site URL, redirect allowlist and SMTP settings in the dashboard before release.
 
-1. Open `/api/health` on the assigned origin. Expect HTTP 200 and `"supabase":"connected"`. For HTTP 503, see the [setup diagnostics](DATABASE.md#readiness-and-sql-regression).
-2. Open a seeded menu, add a dish and request a cart quote. Sign in with a designated demo account and repeat the [demo journey](DEMO_GUIDE.md), including mock payment, order detail and history.
-3. Verify email confirmation from the canonical origin if enabled. Check protected pages in a fresh browser session. Record the actual verified URL and results in [progress](../PROGRESS.md).
+Use the existing **Confirm signup** email template if a real message lands on the canonical callback and completes the flow. The default `{{ .ConfirmationURL }}` code flow can require the browser that started signup. If a canonical token-hash link is needed, set the following in **Authentication → Email Templates → Confirm signup**. This variant uses the Site URL and sends the shopper to the default `/account` destination after verification.
+
+```html
+<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email">Confirm email address</a>
+```
+
+For public registration, open **Authentication → Email → SMTP Settings** and enable custom SMTP. Use a verified sender address and name. Enter the SMTP host, port, username and password in Supabase and confirm the Auth email rate limits there. For a closed demo using the built-in provider, use an eligible project team inbox. In either case, register a synthetic shopper with an authorized inbox, open the actual received message and check that the link confirms the account and establishes a session on the canonical HTTPS origin. Phase 8 verified Auth configuration through its settings endpoint. Inbox delivery remains unverified. [Supabase custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp), [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
+
+## 4. Import and deploy in Vercel
+
+1. Once authorized, use **Add New → Project** and import the existing GitHub repository. Choose **Next.js**, keep the root directory at the repository root, and set the Production Branch to `main`.
+2. Under **Build and Deployment**, select **Node.js 26.x**. Use `npm ci` as the Install Command and `npm run build` as the Build Command. Leave the default framework output, routing and server runtime. The npm lockfile is committed and the same Node major passed validation locally. [Vercel Next.js configuration](https://vercel.com/docs/frameworks/full-stack/nextjs), [Vercel Node.js versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)
+3. Under **Settings → Environment Variables**, use the values below for Production. Scope Preview separately if you plan to verify it. If Vercel assigns the canonical origin only after the initial deployment, take it from **Domains**, set it in Vercel and Supabase, and redeploy before testing Auth. Choose **Deploy** after reviewing the variable scopes and build settings. Public variables are included at build time. [Vercel GitHub integration](https://vercel.com/docs/git/vercel-for-github), [Vercel environment variables](https://vercel.com/docs/environment-variables)
+
+| Environment variable | Production value |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Existing project's Supabase API origin |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key from that project |
+| `NEXT_PUBLIC_APP_URL` | Canonical HTTPS origin |
+| `SUPABASE_SECRET_KEY` | Sensitive server-only secret from the same project |
+| `ORDER_SIM_SECONDS` | Optional seconds per stage for new orders. Defaults to `30`. |
+| `CRAVZO_SMART_OPENAI_API_KEY` | Optional sensitive server-only credential. Omit for rule-based search. |
+| `CRAVZO_SMART_OPENAI_MODEL` | Optional model override used only with an API key. Defaults to `gpt-4.1-mini`. |
+
+Repository tooling uses `CRAVZO_PLAYWRIGHT` for the local browser fixture and `NEXT_TELEMETRY_DISABLED` for test or build tooling. The retained SQLite prototype supports `PORT`, `CRAVZO_DB_PATH` and `CRAVZO_STAGE_SECONDS`. These settings belong to local tooling and the prototype. Configure SMTP separately in the Supabase dashboard.
+
+### Runtime behavior
+
+Next.js App Router pages and route handlers use Supabase over HTTPS. Orders use stored placement times and stage durations. The server derives progress on request and the browser polls, so there is no background worker or persistent application filesystem to configure. The shared catalog cache revalidates every 30 seconds. Cart quotes and payment confirmation read current data, and private API responses use `Cache-Control: no-store`. Supabase server session cookies are HttpOnly and SameSite=Lax, with Secure enabled on the configured HTTPS origin. Catalog images use local assets and a fallback.
+
+## 5. Verify the live release
+
+1. Open `/api/health` on the canonical origin and expect HTTP 200 with connected Supabase. Open Home, select a zone, open a restaurant menu, use search and filters, and compare cart pricing with the bill.
+2. Verify registration with an actual email in an authorized inbox. Sign in, add and edit a delivery address, and confirm checkout. Try a simulated payment decline and retry, and check that confirmation yields one order. Review the timeline, receipt and order history.
+3. Repeat the main flow on a mobile viewport. Check anonymous access to checkout and orders. Use two authorized test accounts to verify that a second shopper cannot access the first shopper's order. Check that the public site uses HTTPS and the server session cookie has Secure enabled.
+4. Record the actual deployed URL and verified results in [PROGRESS.md](../PROGRESS.md). Use the [submission checklist](SUBMISSION_CHECKLIST.md) to track the remaining release steps.
